@@ -30,6 +30,19 @@ private let busy = [hook("UserPromptSubmit")]
   #expect(state(hook("UserPromptSubmit"), hook("StopFailure")).status == .done)
 }
 
+@Test func itSaysWhetherItIsDoneOrAsking() {
+  let asked = [hook("UserPromptSubmit"), hook("PermissionRequest", tool: "Write")]
+  #expect(state().need == nil)
+  #expect(state(hook("UserPromptSubmit")).need == nil)
+  #expect(state(hook("UserPromptSubmit"), hook("Stop")).need == .finished)
+  #expect(state(hook("UserPromptSubmit"), hook("StopFailure")).need == .finished)
+  #expect(state(asked[0], asked[1]).need == .question)
+  #expect(state(asked[0], asked[1], seen: true).need == nil)
+  #expect(state(asked[0], asked[1], hook("PostToolUse", tool: "Write")).need == nil)
+  #expect(state(asked[0], asked[1], hook("Stop")).need == .finished)
+  #expect(state(hook("UserPromptSubmit"), hook("Stop"), hook("PermissionRequest", agent: "a", tool: "Bash")).need == .question)
+}
+
 @Test func lookingClearsDoneOnly() {
   var done = state(hook("UserPromptSubmit"), hook("Stop"))
   done.markSeen()

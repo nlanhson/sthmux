@@ -6,7 +6,7 @@ enum Command: Equatable {
   case newItem, newSide, closeItem, closeSide, side(Int), item(Int), nextItem, previousItem
   case split(Edge), focus(Edge), nextPane, previousPane, equalize, resize(Edge, Int), zoom
   case find, findStep(Int), findSelection, findEnd
-  case reopen, fullScreen, openConfig, reloadConfig, toggleSide, quit
+  case reopen, fullScreen, openConfig, reloadConfig, toggleSide, nextWaiting, quit
 }
 
 enum Actions {
@@ -36,6 +36,7 @@ enum Actions {
     switch modifiers.intersection([.command, .control, .option, .shift]) {
     case .command where key == "b": return .toggleSide
     case [.command, .control] where key == "t": return .reopen
+    case [.command, .shift] where key == "u": return .nextWaiting
     case .control:
       guard let number = Int(key), (1...9).contains(number) else { return nil }
       return .item(number == 9 ? -1 : number - 1)

@@ -8,6 +8,8 @@ final class Session {
   private var texts: [ItemID: URL] = [:]
   private var commands: [ItemID: String] = [:]
   private var unread: Set<ItemID> = []
+  private var line: [ItemID] = []
+  private var banners: Set<ItemID> = []
   private var paused: Set<ItemID> = []
   private var aside: [ItemID: ClaudeState] = [:]
   private var turn: (items: [ItemID], start: Date) = ([], .distantPast)
@@ -22,6 +24,7 @@ final class Session {
   private var isLeaving = false
   private var restored: Set<ItemID> = []
   var isFront: () -> Bool = { false }
+  var notifier: Notifier?
 
   init(store: StateStore, resources: URL?) {
     self.store = store
@@ -61,6 +64,7 @@ final class Session {
     controller.onChange = { [weak self] in self?.changed() }
     controller.onClose = { [weak self] in self?.remember($0) }
     controller.reopen = { [weak self] in self?.lastClosed() }
+    controller.nextWaiting = { [weak self] in self?.line.first }
   }
 
   private func terminal(for item: Item) -> TerminalView {
@@ -99,14 +103,18 @@ final class Session {
     case .hook: break
     }
     if case .started(let launch) = event {
+      notifier?.prepare()
       waiting[item] = nil
       commands[item] = (controller.views[item] as? TerminalView)?.title
       controller.change { $0.setFolder(launch.folder, of: item) }
     }
     guard chat != chats[item] else { return }
+    let before = chats[item]?.need
     chats[item] = chat
     controller.render()
     saveSoon()
+    settle()
+    if let need = chat.need, need != before { call(item, need) }
   }
 
   private func commandEnded(_ item: ItemID, _ code: Int) {
@@ -117,7 +125,37 @@ final class Session {
 
   func cameToFront() { look() }
 
+  /* Calling you */
+
+  func open(_ item: ItemID) {
+    controller.change { $0.select(item) }
+    look()
+  }
+
+  private func isInSight(_ item: ItemID) -> Bool { isFront() && controller.shown.contains(item) }
+
+  private func call(_ item: ItemID, _ need: Need) {
+    if !line.contains(item) { line.append(item) }
+    guard !isInSight(item), let side = controller.workspace.location(of: item)?.side else { return }
+    let name = controller.workspace.name(of: side), title = controller.title(of: item)
+    banners.insert(item)
+    notifier?.send(Banner(item: item, title: name, subtitle: title == name ? "" : title,
+                          body: need == .question ? "Claude has a question" : "Claude is done"))
+  }
+
+  private func settle() {
+    line.removeAll { chats[$0]?.need == nil }
+    takeBack(banners.filter { chats[$0]?.need == nil || isInSight($0) })
+  }
+
+  private func takeBack(_ old: Set<ItemID>) {
+    guard !old.isEmpty else { return }
+    banners.subtract(old)
+    notifier?.withdraw(old)
+  }
+
   private func look() {
+    defer { settle() }
     let item = controller.workspace.focusedItem.id
     guard isFront(), chats[item]?.status == .done || unread.contains(item) else { return }
     chats[item]?.markSeen()
@@ -236,6 +274,7 @@ final class Session {
     dropTexts()
     save()
     link?.close()
+    takeBack(banners)
     isLeaving = true
   }
 

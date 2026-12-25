@@ -20,8 +20,18 @@ public final class Launcher: NSObject, NSApplicationDelegate {
     lock = store.lock(within: 1.5)
     guard lock != nil else { return stepAside() }
     session = Session(store: store, resources: Bundle.main.resourceURL)
+    if Bundle.main.bundleIdentifier != nil { session.notifier = MacNotifier { [weak self] in self?.show($0) } }
     session.controller.window?.makeKeyAndOrderFront(nil)
     session.controller.render()
+  }
+
+  private func show(_ item: ItemID) {
+    let window = session.controller.window
+    NSApp.unhide(nil)
+    NSApp.activate()
+    if window?.isMiniaturized == true { window?.deminiaturize(nil) }
+    window?.makeKeyAndOrderFront(nil)
+    session.open(item)
   }
 
   private func stepAside() {

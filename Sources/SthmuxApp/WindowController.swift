@@ -30,6 +30,7 @@ final class WindowController: NSWindowController, NSWindowDelegate {
   var onKey: () -> Void = {}
   var onClose: (Closed) -> Void = { _ in }
   var reopen: () -> Closed? = { nil }
+  var nextWaiting: () -> ItemID? = { nil }
 
   var sideOpen = true { didSet { root.sideOpen = sideOpen } }
   var sideWidth = SidePanel.usual { didSet { root.sideWidth = sideWidth } }
@@ -121,6 +122,7 @@ final class WindowController: NSWindowController, NSWindowDelegate {
     guard zoomed else { return }
     zoomed = false
     render()
+    onChange()
   }
 
   func fade(_ cargo: Cargo?) {
@@ -150,6 +152,9 @@ final class WindowController: NSWindowController, NSWindowDelegate {
 
   /* Drawing */
 
+  private var frames: [PaneID: CGRect] { zoomed ? [workspace.activeSide.focus: stage.bounds] : workspace.frames(in: stage.bounds) }
+  var shown: Set<ItemID> { Set(frames.keys.compactMap { workspace.panes[$0]?.selected }) }
+
   func render(entering edge: Edge? = nil, moved: PaneID? = nil, before: Workspace? = nil) {
     guard stage.bounds.width > 0, !isSyncing else { return }
     syncViews()
@@ -157,7 +162,7 @@ final class WindowController: NSWindowController, NSWindowDelegate {
     side.rows = workspace.sides.map { tab in
       .init(side: tab.id, name: workspace.name(of: tab.id), dot: dot(for: tab.id), selected: tab.id == current.id)
     }
-    let frames = zoomed ? [current.focus: stage.bounds] : workspace.frames(in: stage.bounds)
+    let frames = frames
     var starts: [PaneID: CGRect] = [:]
     if let edge, let before, before.active == current.id {
       let old = before.frames(in: stage.bounds)
@@ -170,7 +175,7 @@ final class WindowController: NSWindowController, NSWindowDelegate {
     }
     for id in frames.keys { fill(stage.view(for: id), alone: frames.count == 1) }
     stage.arrange(frames, dividers: zoomed ? [] : workspace.dividers(in: stage.bounds), starts: starts)
-    let shown = Set(frames.keys.compactMap { workspace.panes[$0]?.selected })
+    let shown = shown
     for (item, view) in views {
       if !shown.contains(item) { view.removeFromSuperview() }
       (view as? TerminalView)?.show(shown.contains(item) && window?.occlusionState.contains(.visible) == true)
@@ -484,6 +489,7 @@ final class WindowController: NSWindowController, NSWindowDelegate {
     case .zoom:
       zoomed = !zoomed && workspace.frames(in: stage.bounds).count > 1
       render()
+      onChange()
     case .find, .findStep, .findSelection, .findEnd: find(command)
     case .reopen: if let closed = reopen() { change { $0.reopen(closed) } }
     case .fullScreen: window?.toggleFullScreen(nil)
@@ -491,6 +497,7 @@ final class WindowController: NSWindowController, NSWindowDelegate {
     case .reloadConfig: reloadSoon()
     case .toggleSide:
       toggleSide()
+    case .nextWaiting: if let item = nextWaiting() { change { $0.select(item) } }
     case .quit: RunLoop.main.perform { NSApp.terminate(nil) }
     }
   }

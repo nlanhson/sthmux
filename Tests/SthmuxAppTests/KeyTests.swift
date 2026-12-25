@@ -5,7 +5,7 @@ import Testing
 
 extension WindowTests {
   private static let codes: [String: UInt16] = [
-    "j": 38, "k": 40, "i": 34, "l": 37, "d": 2, "t": 17, "n": 45, "w": 13, "b": 11, "z": 6, "1": 18, "2": 19, "3": 20, "9": 25,
+    "j": 38, "k": 40, "i": 34, "l": 37, "d": 2, "t": 17, "n": 45, "w": 13, "b": 11, "z": 6, "u": 32, "1": 18, "2": 19, "3": 20, "9": 25,
     "=": 24, "[": 33, "]": 30, "\t": 48, "\r": 36, "\u{F702}": 123, "\u{F703}": 124, "\u{F701}": 125, "\u{F700}": 126,
   ]
   static let left = "\u{F702}", right = "\u{F703}", up = "\u{F700}"
@@ -48,6 +48,14 @@ extension WindowTests {
     #expect(spot == [0, 0, 0])
     await press("[", [.command, .shift])
     #expect(spot == [0, 0, 1])
+  }
+
+  @Test func theNextWaitingKeyWorksInATerminal() async {
+    let first = c.workspace.focusedItem.id
+    await press("n", .command)
+    c.nextWaiting = { first }
+    #expect(await press("u", [.command, .shift]))
+    #expect(c.workspace.focusedItem.id == first)
   }
 
   @Test func splitAndMove() async {

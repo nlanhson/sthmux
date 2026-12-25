@@ -57,6 +57,8 @@ private func tab(_ number: Int32) -> ghostty_action_s {
 @MainActor @Test func ownKeys() {
   #expect(Actions.ownCommand(key: "b", modifiers: .command) == .toggleSide)
   #expect(Actions.ownCommand(key: "t", modifiers: [.command, .control]) == .reopen)
+  #expect(Actions.ownCommand(key: "u", modifiers: [.command, .shift]) == .nextWaiting)
+  #expect(Actions.ownCommand(key: "u", modifiers: .command) == nil)
   #expect(Actions.ownCommand(key: "1", modifiers: .control) == .item(0))
   #expect(Actions.ownCommand(key: "8", modifiers: .control) == .item(7))
   #expect(Actions.ownCommand(key: "9", modifiers: .control) == .item(-1))

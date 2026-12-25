@@ -23,6 +23,7 @@ So I built a small app with only the parts I use.
   | ● | finished, or asking you something |
   | ○ | idle, or you have already looked |
 
+- **Get called over.** A Mac notification tells you when a Claude finishes or has a question, unless you are already looking at it. Click it to go there.
 - **Side tabs and split panes.** Drag any tab or pane to a side and it snaps into place.
 - **A reader for Markdown.** ⌘-click a file name to open it next to the terminal. It updates while Claude writes, and new parts light up.
 - **Picks up where you left off.** Quit or restart, and your tabs, layout and Claude chats come back.
@@ -36,7 +37,7 @@ It leaves your Claude, Ghostty and shell settings alone. No account, no tracking
 
 You need a Mac with an Apple chip, macOS 27, and [Claude Code](https://code.claude.com). The dots need zsh, the Mac's default shell.
 
-1. Download `sthmux-1.0.zip` from [Releases](https://github.com/nlanhson/sthmux/releases) and unzip it.
+1. Download `sthmux-1.1.zip` from [Releases](https://github.com/nlanhson/sthmux/releases) and unzip it.
 2. Move `sthmux.app` to your Applications folder and open it.
 3. macOS will stop it the first time, because I don't pay for an Apple developer account. Go to
    **System Settings → Privacy & Security**, scroll down and press **Open Anyway**. You only do this once.
@@ -50,6 +51,7 @@ You need a Mac with an Apple chip, macOS 27, and [Claude Code](https://code.clau
 | ⌘D, ⌘⇧D | Split right, split down |
 | ⌘W, ⌘⇧W | Close the tab, close the side tab |
 | ⌃⌘T | Bring back the last closed tab |
+| ⌘⇧U | Go to the Claude that has waited longest |
 | ⌘1 to ⌘9 | Go to a side tab |
 | ⌃1 to ⌃9 | Go to a tab in the pane |
 | ⌥⌘ arrows | Move between panes |

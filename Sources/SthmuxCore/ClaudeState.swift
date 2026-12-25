@@ -57,6 +57,8 @@ public struct ClaudeMessage: Sendable {
 
 public enum Status: String, Codable, Sendable { case none, idle, working, done }
 
+public enum Need: Equatable, Sendable { case finished, question }
+
 public struct ClaudeState: Equatable, Sendable {
   private static let helpers: Set<String> = ["subagent", "workflow", "teammate"]
   private static let writers: Set<String> = ["Write", "Edit", "MultiEdit"]
@@ -78,6 +80,8 @@ public struct ClaudeState: Equatable, Sendable {
   public init() {}
 
   public var isBusy: Bool { isOpen || !questions.isEmpty }
+
+  public var need: Need? { status != .done ? nil : questions.isEmpty ? .finished : .question }
 
   public mutating func markSeen() { if status == .done { status = .idle } }
 
