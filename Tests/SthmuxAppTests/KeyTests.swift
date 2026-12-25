@@ -3,6 +3,17 @@ import SthmuxCore
 import Testing
 @testable import SthmuxApp
 
+private final class VisibleWindow: NSWindow {
+  override func sendEvent(_ event: NSEvent) {
+    let view = contentView!.superview!.hitTest(event.locationInWindow)
+    switch event.type {
+    case .leftMouseDown: view?.mouseDown(with: event)
+    case .leftMouseUp: view?.mouseUp(with: event)
+    default: super.sendEvent(event)
+    }
+  }
+}
+
 extension WindowTests {
   private static let codes: [String: UInt16] = [
     "j": 38, "k": 40, "i": 34, "l": 37, "d": 2, "t": 17, "n": 45, "w": 13, "b": 11, "z": 6, "u": 32, "1": 18, "2": 19, "3": 20, "9": 25,
@@ -126,5 +137,40 @@ extension WindowTests {
     let before = c.workspace
     await press("z", [.command, .shift])
     #expect(c.workspace == before)
+  }
+
+  @Test func aClickThatOnlyFocusesAPaneIsNotHeldDown() async throws {
+    let real = TerminalView.isFront, kind: AnyClass = object_getClass(c.window!)!
+    object_setClass(c.window!, VisibleWindow.self)
+    TerminalView.isFront = { _ in true }
+    defer {
+      TerminalView.isFront = real
+      object_setClass(c.window!, kind)
+    }
+    let view = c.views[c.workspace.focusedItem.id] as! TerminalView
+    c.run(.split(.right))
+    for _ in 0..<100 where !view.readScreen().contains("❯") { await Bench.settle(0.05) }
+    view.perform("text:echo 'some words to select'\\r")
+    for _ in 0..<60 where !view.readScreen().contains("\nsome words") { await Bench.settle(0.05) }
+    await Bench.settle()
+    let cell = CGSize(width: 8, height: 17), high = view.bounds.height
+    func event(_ type: NSEvent.EventType, _ x: CGFloat) -> NSEvent {
+      let spot = NSPoint(x: cell.width * x, y: view.isFlipped ? cell.height * 1.5 : high - cell.height * 1.5)
+      return NSEvent.mouseEvent(with: type, location: view.convert(spot, to: nil), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                windowNumber: c.window!.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+    }
+    #expect(focusedView !== view)
+    view.mouseMoved(with: event(.mouseMoved, 2))
+    NSApp.sendEvent(event(.leftMouseDown, 2))
+    NSApp.sendEvent(event(.leftMouseUp, 2))
+    #expect(focusedView === view)
+    view.mouseMoved(with: event(.mouseMoved, 9))
+    #expect(!view.hasSelection)
+
+    view.mouseMoved(with: event(.mouseMoved, 2))
+    NSApp.sendEvent(event(.leftMouseDown, 2))
+    view.mouseDragged(with: event(.leftMouseDragged, 9))
+    #expect(view.hasSelection)
+    NSApp.sendEvent(event(.leftMouseUp, 9))
   }
 }

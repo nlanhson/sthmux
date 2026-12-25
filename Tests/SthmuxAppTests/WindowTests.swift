@@ -45,7 +45,7 @@ enum Bench {
 struct WindowTests {
   let c = Bench.controller()
 
-  private var focusedView: NSView? { c.window?.firstResponder as? NSView }
+  var focusedView: NSView? { c.window?.firstResponder as? NSView }
   private func expectFocus(_ line: SourceLocation = #_sourceLocation) {
     #expect(focusedView === c.views[c.workspace.focusedItem.id], sourceLocation: line)
   }

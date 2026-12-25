@@ -27,6 +27,7 @@ final class TerminalView: NSView {
   private var lead: UInt16?
   private var focused = false
   private var skipMouseUp = false
+  static var isFront: (NSWindow) -> Bool = { NSApp.isActive && $0.isKeyWindow }
   private var cursor = NSCursor.iBeam
   private var lastEquivalent: TimeInterval?
   private var monitor: Any?
@@ -59,7 +60,10 @@ final class TerminalView: NSView {
     }
     if let textSize { perform("set_font_size:\(textSize)") }
     registerForDraggedTypes([.fileURL, .string])
-    monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyUp, .leftMouseDown]) { [weak self] in self?.early($0) ?? $0 }
+    monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyUp, .leftMouseDown]) { [weak self] event in
+      guard let self else { return event }
+      return self.early(event)
+    }
   }
 
   required init?(coder: NSCoder) { fatalError() }
@@ -262,7 +266,7 @@ final class TerminalView: NSView {
     else { return event }
     skipMouseUp = false
     guard window.firstResponder !== self else { return event }
-    let ready = NSApp.isActive && window.isKeyWindow
+    let ready = Self.isFront(window)
     window.makeFirstResponder(self)
     skipMouseUp = ready
     return ready ? nil : event
