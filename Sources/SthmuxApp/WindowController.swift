@@ -108,6 +108,7 @@ final class WindowController: NSWindowController, NSWindowDelegate {
   }
 
   private func press(_ cargo: Cargo, _ event: NSEvent?, click: @escaping () -> Void) {
+    if isRenaming { window?.makeFirstResponder(nil) }
     if let event { drag.begin(cargo, with: event, click: click) } else { click() }
   }
 
@@ -159,7 +160,7 @@ final class WindowController: NSWindowController, NSWindowDelegate {
     syncViews()
     let current = workspace.activeSide
     side.rows = workspace.sides.map { tab in
-      .init(side: tab.id, name: workspace.name(of: tab.id), dot: dot(for: tab.id), selected: tab.id == current.id)
+      .init(side: tab.id, name: workspace.name(of: tab.id), dot: dot(for: tab.id), selected: tab.id == current.id, isRenamed: tab.customName != nil)
     }
     let frames = frames
     var starts: [PaneID: CGRect] = [:]
@@ -185,13 +186,17 @@ final class WindowController: NSWindowController, NSWindowDelegate {
   private func fill(_ view: PaneView, alone: Bool) {
     guard let pane = workspace.panes[view.pane], let content = views[pane.selected] else { return }
     let focused = workspace.activeSide.focus == pane.id, reader = workspace.items[pane.selected]?.isReader == true
-    view.bar.tabs = pane.items.map { .init(item: $0, title: title(of: $0), hint: hint(of: $0), dot: dots($0), selected: $0 == pane.selected) }
+    view.bar.tabs = pane.items.map {
+      .init(item: $0, title: title(of: $0), hint: hint(of: $0), dot: dots($0), selected: $0 == pane.selected, isRenamed: workspace.items[$0]?.customName != nil)
+    }
     view.bar.isFocused = focused
     view.bar.showsPencil = reader
     view.bar.onEdit = { [weak self] in
       if case .reader(let path) = self?.workspace.items[pane.selected]?.kind { self?.openOutside(URL(filePath: path)) }
     }
     view.bar.onMiddle = { [weak self] in self?.close($0, asking: self?.isRunning($0) == true) }
+    view.bar.onRename = { [weak self] item, name in self?.change { $0.rename(item: item, to: name) } }
+    view.bar.onRenameEnd = side.onRenameEnd
     view.bar.onPress = { [weak self] item, event in self?.pressBar(pane.id, item, event) }
     view.isDimmed = !focused && !reader && !alone
     view.hasOutline = !reader && dots(pane.selected) == .done
@@ -215,6 +220,7 @@ final class WindowController: NSWindowController, NSWindowDelegate {
   }
 
   func title(of item: ItemID) -> String {
+    if let name = workspace.items[item]?.customName { return name }
     if let title = titles(item), !title.isEmpty { return title }
     switch workspace.items[item]?.kind {
     case .terminal(let folder): return Workspace.shortName(folder)
@@ -376,8 +382,10 @@ final class WindowController: NSWindowController, NSWindowDelegate {
     }
   }
 
+  private var isRenaming: Bool { side.isEditing || stage.panes.values.contains { $0.bar.isEditing } }
+
   func focusContent() {
-    guard !side.isEditing, let window, let view = views[workspace.focusedItem.id], view.window === window else { return }
+    guard !isRenaming, let window, let view = views[workspace.focusedItem.id], view.window === window else { return }
     if let current = window.firstResponder as? NSView {
       if current.isDescendant(of: view) { return }
       if let bar = finds[workspace.focusedItem.id], current.isDescendant(of: bar) { return }

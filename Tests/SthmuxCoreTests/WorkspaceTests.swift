@@ -203,6 +203,23 @@ private struct Demo {
   #expect(w.name(of: w.active) == "/")
 }
 
+@Test func aPaneTabKeepsItsOwnName() throws {
+  var w = Workspace(folder: "/work/api")
+  let item = w.focusedItem.id
+  w.rename(item: item, to: "  Server ")
+  #expect(w.items[item]?.customName == "Server")
+  w.setFolder("/work/shop", of: item)
+  #expect(w.items[item]?.customName == "Server")
+  #expect(w.name(of: w.active) == "shop")
+  #expect(try JSONDecoder().decode(Workspace.self, from: JSONEncoder().encode(w)) == w)
+  _ = w.addItem(.terminal(folder: "/"), to: w.focusedPane.id)
+  let closed = w.close(item)
+  w.reopen(try #require(closed))
+  #expect(w.items.values.contains { $0.customName == "Server" })
+  w.rename(item: item, to: " ")
+  #expect(w.items[item]?.customName == nil)
+}
+
 @Test func keysWalkThroughTabsAndPanes() {
   var t = Demo()
   t.w.cycleItem(by: 1)

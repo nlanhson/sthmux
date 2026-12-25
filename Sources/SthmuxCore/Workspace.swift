@@ -9,6 +9,7 @@ public struct Item: Codable, Equatable, Sendable {
   public enum Kind: Codable, Equatable, Sendable { case terminal(folder: String), reader(path: String) }
   public let id: ItemID
   public var kind: Kind
+  public var customName: String?
 
   public var isReader: Bool { if case .reader = kind { true } else { false } }
   public var folder: String {
@@ -309,8 +310,13 @@ public struct Workspace: Codable, Equatable, Sendable {
 
   public mutating func rename(_ side: SideID, to name: String?) {
     guard let index = sides.firstIndex(where: { $0.id == side }) else { return }
-    let clean = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-    sides[index].customName = clean.isEmpty ? nil : clean
+    sides[index].customName = Workspace.clean(name)
+  }
+
+  public mutating func rename(item: ItemID, to name: String?) { items[item]?.customName = Workspace.clean(name) }
+
+  private static func clean(_ name: String?) -> String? {
+    name.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 }
   }
 
   // Sizes

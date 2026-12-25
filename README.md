@@ -24,10 +24,10 @@ So I built a small app with only the parts I use.
   | ○ | idle, or you have already looked |
 
 - **Get called over.** A Mac notification tells you when a Claude finishes or has a question, unless you are in that tab already. Click it to go there.
-- **Side tabs and split panes.** Drag any tab or pane to a side and it snaps into place.
+- **Side tabs and split panes.** Drag any tab or pane to a side and it snaps into place. Right-click a tab to rename it.
 - **A reader for Markdown.** ⌘-click a file name to open it next to the terminal. It updates while Claude writes, and new parts light up.
 - **Picks up where you left off.** Quit or restart, and your tabs, layout and Claude chats come back.
-- **Uses your Ghostty settings.** Same theme, font and keys, if you have them.
+- **Uses your Ghostty settings.** Same theme, font and keys, if you have them. For a look of its own, put Ghostty settings in `~/.config/sthmux/config`.
 
 It leaves your Claude, Ghostty and shell settings alone. No account, no tracking.
 

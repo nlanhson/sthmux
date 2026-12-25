@@ -8,6 +8,7 @@ final class PaneBar: NSView {
     var hint = ""
     var dot: Dot
     var selected: Bool
+    var isRenamed = false
   }
 
   static let height = Drops.bar
@@ -19,6 +20,8 @@ final class PaneBar: NSView {
   var onPress: ((ItemID?, NSEvent?) -> Void)?
   var onMiddle: ((ItemID) -> Void)?
   var onEdit: (() -> Void)?
+  var onRename: ((ItemID, String) -> Void)?
+  var onRenameEnd: (() -> Void)?
   var showsPencil = false { didSet { if showsPencil != oldValue { rebuild() } } }
 
   private var views: [ItemID: TabView] = [:]
@@ -26,6 +29,7 @@ final class PaneBar: NSView {
   private let rest = PartView()
   private var scroll: CGFloat = 0
   private var shown: ItemID?
+  private var editor: (item: ItemID, field: NameField)?
   private lazy var pencil = PencilView { [weak self] in self?.onEdit?() }
 
   override init(frame: NSRect) {
@@ -40,6 +44,21 @@ final class PaneBar: NSView {
 
   override var isFlipped: Bool { true }
   override var mouseDownCanMoveWindow: Bool { false }
+  var isEditing: Bool { editor != nil }
+
+  func edit(_ item: ItemID) {
+    editor?.field.end(save: true)
+    guard let tab = tabs.first(where: { $0.item == item }) else { return }
+    let field = NameField(tab.title, font: Self.font, theme: theme) { [weak self] name in
+      self?.editor = nil
+      if let name { self?.onRename?(item, name) }
+      self?.onRenameEnd?()
+    }
+    addSubview(field)
+    editor = (item, field)
+    place()
+    window?.makeFirstResponder(field)
+  }
 
   private func rebuild(from old: [ItemID]? = nil) {
     let now = tabs.map(\.item)
@@ -53,6 +72,7 @@ final class PaneBar: NSView {
       view.removeFromSuperview()
       views[item] = nil
     }
+    if let editor, !now.contains(editor.item) { editor.field.end(save: false) }
     for tab in tabs {
       let view = views[tab.item] ?? TabView()
       if view.superview == nil { addSubview(view, positioned: .below, relativeTo: rest) }
@@ -60,6 +80,9 @@ final class PaneBar: NSView {
       view.show(tab, focused: isFocused, theme: theme)
       view.onPress = { [weak self] in self?.onPress?(tab.item, $0) }
       view.onMiddle = { [weak self] in self?.onMiddle?(tab.item) }
+      view.makeMenu = { [weak self] in
+        NameMenu(isRenamed: tab.isRenamed, rename: { self?.edit(tab.item) }, reset: { self?.onRename?(tab.item, "") })
+      }
     }
     rest.show(theme.bar, theme.line, isOpen: false)
     pencil.color = theme.soft
@@ -101,6 +124,10 @@ final class PaneBar: NSView {
     if rest.frame != frame { rest.frame = frame }
     rest.hasEdge = !views.isEmpty
     pencil.frame = NSRect(x: bounds.width - 32, y: 0, width: 32, height: Self.height - 1)
+    if let editor, let view = self.views[editor.item] {
+      let left = view.frame.minX + view.start - 2, high = ceil(editor.field.intrinsicContentSize.height)
+      editor.field.frame = NSRect(x: left, y: ((Self.height - high) / 2).rounded(), width: max(48, min(max(view.frame.maxX - left - 6, 110), room - left)), height: high)
+    }
   }
 
   override func scrollWheel(with event: NSEvent) {
@@ -165,6 +192,7 @@ private final class TabView: PartView {
   private let label = NSTextField(labelWithString: "")
   var onPress: ((NSEvent?) -> Void)?
   var onMiddle: (() -> Void)?
+  var makeMenu: (() -> NSMenu)?
 
   override init(frame: NSRect) {
     super.init(frame: frame)
@@ -191,7 +219,7 @@ private final class TabView: PartView {
     placeLabel()
   }
 
-  private var start: CGFloat { dot.dot == .none ? 10 : 10 + DotView.size + 6 }
+  var start: CGFloat { dot.dot == .none ? 10 : 10 + DotView.size + 6 }
   var naturalWidth: CGFloat { start + ceil(label.attributedStringValue.size().width) + 4 + 10 }
 
   override func setFrameSize(_ size: NSSize) {
@@ -206,6 +234,7 @@ private final class TabView: PartView {
 
   override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+  override func menu(for event: NSEvent) -> NSMenu? { makeMenu?() }
   override func mouseDown(with event: NSEvent) { onPress?(event) }
   override func otherMouseDown(with event: NSEvent) {}
   override func otherMouseUp(with event: NSEvent) { if isMiddleClick(event) { onMiddle?() } }

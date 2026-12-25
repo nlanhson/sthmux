@@ -70,7 +70,7 @@ private struct Player {
       let s = stage()
       if let d = w.dividers(in: s).randomElement(using: &dice) { w.moveDivider(d.split, to: CGPoint(x: roll(-900...3_000), y: roll(-900...3_000)), in: s) }
       return "divider"
-    case 17: let (s, n) = (side(), roll(0...2)); w.rename(s, to: ["", "name", nil][n]); return "rename"
+    case 17: let (s, n) = (side(), roll(0...2)); w.rename(s, to: ["", "name", nil][n]); w.rename(item: item(), to: ["", "name", nil][n]); return "rename"
     default:
       let (c, d) = (cargo(), drop())
       let allowed = w.allows(c, on: d), before = w

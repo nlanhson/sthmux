@@ -1,12 +1,13 @@
 import AppKit
 import SthmuxCore
 
-final class SideList: NSView, NSTextFieldDelegate {
+final class SideList: NSView {
   struct Row: Equatable {
     var side: SideID
     var name: String
     var dot: Dot
     var selected: Bool
+    var isRenamed = false
   }
 
   static let rowHeight: CGFloat = 28
@@ -29,7 +30,7 @@ final class SideList: NSView, NSTextFieldDelegate {
 
   private var views: [RowView] = []
   private let mark = NSView()
-  private var editor: (side: SideID, field: NSTextField)?
+  private var editor: (side: SideID, field: NameField)?
   private var scroll: CGFloat = 0
 
   override init(frame: NSRect) {
@@ -54,7 +55,7 @@ final class SideList: NSView, NSTextFieldDelegate {
       addSubview(view, positioned: .below, relativeTo: mark)
     }
     while views.count > rows.count { views.removeLast().removeFromSuperview() }
-    if let editor, !rows.contains(where: { $0.side == editor.side }) { endEditing(save: false) }
+    if let editor, !rows.contains(where: { $0.side == editor.side }) { editor.field.end(save: false) }
     place()
     for (index, row) in rows.enumerated() {
       let view = views[index]
@@ -63,6 +64,9 @@ final class SideList: NSView, NSTextFieldDelegate {
         $0?.clickCount == 2 ? self?.edit(row.side) : self?.onPress?(row.side, $0)
       }
       view.onMiddle = { [weak self] in self?.onMiddle?(row.side) }
+      view.makeMenu = { [weak self] in
+        NameMenu(isRenamed: row.isRenamed, rename: { self?.edit(row.side) }, reset: { self?.onRename?(row.side, "") })
+      }
     }
     needsDisplay = true
   }
@@ -120,38 +124,18 @@ final class SideList: NSView, NSTextFieldDelegate {
   }
 
   func edit(_ side: SideID) {
-    if editor != nil { endEditing(save: true) }
+    editor?.field.end(save: true)
     guard let index = rows.firstIndex(where: { $0.side == side }) else { return }
     reveal(index)
-    let field = NSTextField(string: rows[index].name)
-    field.font = RowView.font
-    field.isBordered = false
-    field.focusRingType = .none
-    field.drawsBackground = true
-    field.backgroundColor = theme.bar.withAlphaComponent(1)
-    field.textColor = theme.front
-    field.delegate = self
+    let field = NameField(rows[index].name, font: RowView.font, theme: theme) { [weak self] name in
+      self?.editor = nil
+      if let name { self?.onRename?(side, name) }
+      self?.onRenameEnd?()
+    }
     field.frame = fieldFrame(index)
     addSubview(field)
     editor = (side, field)
     window?.makeFirstResponder(field)
-  }
-
-  func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-    guard selector == #selector(cancelOperation(_:)) else { return false }
-    endEditing(save: false)
-    return true
-  }
-
-  func controlTextDidEndEditing(_ notification: Notification) { endEditing(save: true) }
-
-  private func endEditing(save: Bool) {
-    guard let (side, field) = editor else { return }
-    editor = nil
-    let name = field.stringValue, old = rows.first { $0.side == side }?.name
-    field.removeFromSuperview()
-    if save, name != old { onRename?(side, name) }
-    onRenameEnd?()
   }
 }
 
@@ -162,6 +146,7 @@ private final class RowView: NSView {
   private var fill = NSColor.clear
   var onPress: ((NSEvent?) -> Void)?
   var onMiddle: (() -> Void)?
+  var makeMenu: (() -> NSMenu)?
 
   override init(frame: NSRect) {
     super.init(frame: frame)
@@ -205,6 +190,7 @@ private final class RowView: NSView {
 
   override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+  override func menu(for event: NSEvent) -> NSMenu? { makeMenu?() }
   override func mouseDown(with event: NSEvent) { onPress?(event) }
   override func otherMouseDown(with event: NSEvent) {}
   override func otherMouseUp(with event: NSEvent) { if isMiddleClick(event) { onMiddle?() } }
