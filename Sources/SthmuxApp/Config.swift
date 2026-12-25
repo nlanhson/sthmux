@@ -4,6 +4,7 @@ import GhosttyKit
 final class Config {
   let raw: ghostty_config_t
 
+  static var defaults: String? { Bundle.main.path(forResource: "sthmux", ofType: "conf") }
   static var ownFile: String? {
     let environment = ProcessInfo.processInfo.environment
     guard environment["STHMUX_CONFIG"] == nil else { return nil }
@@ -11,7 +12,15 @@ final class Config {
     return home + "/sthmux/config"
   }
 
-  init(file: String? = nil, extra: String? = Bundle.main.path(forResource: "sthmux", ofType: "conf"), own: String? = Config.ownFile) {
+  static func ready(_ own: String, from defaults: String?) -> URL? {
+    let file = URL(filePath: own), files = FileManager.default
+    if files.fileExists(atPath: own) { return file }
+    guard let defaults, let text = files.contents(atPath: defaults) else { return nil }
+    try? files.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+    return files.createFile(atPath: own, contents: text) ? file : nil
+  }
+
+  init(file: String? = nil, extra: String? = Config.defaults, own: String? = Config.ownFile) {
     Engine.boot
     raw = ghostty_config_new()
     if let file = file ?? ProcessInfo.processInfo.environment["STHMUX_CONFIG"] {

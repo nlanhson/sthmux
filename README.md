@@ -27,7 +27,7 @@ So I built a small app with only the parts I use.
 - **Side tabs and split panes.** Drag any tab or pane to a side and it snaps into place. Right-click a tab to rename it.
 - **A reader for Markdown.** ⌘-click a file name to open it next to the terminal. It updates while Claude writes, and new parts light up.
 - **Picks up where you left off.** Quit or restart, and your tabs, layout and Claude chats come back.
-- **Uses your Ghostty settings.** Same theme, font and keys, if you have them. For a look of its own, put Ghostty settings in `~/.config/sthmux/config`.
+- **Its own look, your keys.** Dark and frosted out of the box. Font and keys come from your Ghostty settings, if you have them. Press ⌘, to change anything.
 
 It leaves your Claude, Ghostty and shell settings alone. No account, no tracking.
 
@@ -59,6 +59,19 @@ You need a Mac with an Apple chip, macOS 27, and [Claude Code](https://code.clau
 | ⌘⇧Enter | Make one pane fill the window, and back |
 | ⌘B | Show or hide the side panel |
 | ⌘F | Find |
+| ⌘, and ⌘⇧, | Open the settings, reload them |
+
+## Settings
+
+⌘, opens `~/.config/sthmux/config`, a text file with one `name = value` per line. The names are
+[Ghostty's](https://ghostty.org/docs/config/reference), so any Ghostty theme works too:
+
+```
+theme = Gruvbox Dark
+background-opacity = 1
+```
+
+Sthmux reads your Ghostty settings first, then its own look, then this file. The last one wins.
 
 ## Build it yourself
 

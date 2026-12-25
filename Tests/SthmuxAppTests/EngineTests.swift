@@ -34,6 +34,27 @@ import Testing
   #expect(Config.ownFile == nil)
 }
 
+@MainActor @Test func itsOwnLookIsTheDefault() throws {
+  let folder = FileManager.default.temporaryDirectory.appending(path: "sthmux-\(UUID().uuidString)"), defaults = project.appending(path: "Resources/sthmux.conf").path
+  defer { try? FileManager.default.removeItem(at: folder) }
+  try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+  let ghostty = folder.appending(path: "ghostty").path, own = folder.appending(path: "new/config").path
+  try "theme = Gruvbox Dark\nbackground-opacity = 1\nunfocused-split-opacity = 0.35\n".write(toFile: ghostty, atomically: true, encoding: .utf8)
+  let back = { (c: Config) in c.color("background").map { Int(($0.redComponent * 255).rounded()) } }
+
+  let first = Config(file: ghostty, extra: defaults, own: own)
+  #expect(back(first) == 0x28 && first.color("background")?.blueComponent != first.color("background")?.redComponent)
+  #expect(abs((first.number("background-opacity") ?? 0) - 0.85) < 0.001)
+  #expect(first.number("unfocused-split-opacity") == 0.35)
+  #expect(first.problems.isEmpty)
+
+  let file = try #require(Config.ready(own, from: defaults))
+  #expect(try Data(contentsOf: file) == Data(contentsOf: URL(filePath: defaults)))
+  try "theme = Gruvbox Light\n".write(to: file, atomically: true, encoding: .utf8)
+  #expect(Config.ready(own, from: defaults) == file)
+  #expect(back(Config(file: ghostty, extra: defaults, own: own)) == 0xfb)
+}
+
 @MainActor @Test func reportsAMistakeInTheFile() throws {
   #expect(try !config("no-such-key = 1\n").problems.isEmpty)
 }

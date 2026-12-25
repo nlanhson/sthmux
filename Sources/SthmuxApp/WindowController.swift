@@ -526,7 +526,7 @@ final class WindowController: NSWindowController, NSWindowDelegate {
   }
 
   private func openConfig() {
-    let file = Engine.configFile
+    let file = Config.ownFile.flatMap { Config.ready($0, from: Config.defaults) } ?? Engine.configFile
     let editor = NSWorkspace.shared.urlForApplication(toOpen: .plainText)
     if let editor { NSWorkspace.shared.open([file], withApplicationAt: editor, configuration: NSWorkspace.OpenConfiguration()) }
   }
