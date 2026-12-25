@@ -4,11 +4,13 @@ import Testing
 @testable import SthmuxApp
 
 private final class VisibleWindow: NSWindow {
+  static weak var last: NSView?
   override func sendEvent(_ event: NSEvent) {
-    let view = contentView!.superview!.hitTest(event.locationInWindow)
     switch event.type {
-    case .leftMouseDown: view?.mouseDown(with: event)
-    case .leftMouseUp: view?.mouseUp(with: event)
+    case .leftMouseDown:
+      Self.last = contentView!.superview!.hitTest(event.locationInWindow)
+      Self.last?.mouseDown(with: event)
+    case .leftMouseUp: Self.last?.mouseUp(with: event)
     default: super.sendEvent(event)
     }
   }
@@ -172,5 +174,40 @@ extension WindowTests {
     view.mouseDragged(with: event(.leftMouseDragged, 9))
     #expect(view.hasSelection)
     NSApp.sendEvent(event(.leftMouseUp, 9))
+  }
+
+  @Test func thePaneYouLeaveHearsNothingOfTheClick() async throws {
+    let real = TerminalView.isFront, kind: AnyClass = object_getClass(c.window!)!
+    object_setClass(c.window!, VisibleWindow.self)
+    TerminalView.isFront = { _ in true }
+    defer {
+      TerminalView.isFront = real
+      object_setClass(c.window!, kind)
+    }
+    let next = c.views[c.workspace.focusedItem.id] as! TerminalView
+    c.run(.split(.right))
+    let view = c.views[c.workspace.focusedItem.id] as! TerminalView
+    for _ in 0..<100 where !view.readScreen().contains("❯") { await Bench.settle(0.05) }
+    view.perform("text:printf '\\\\e[?1000h\\\\e[?1006h'; echo ready; cat -v\\r")
+    for _ in 0..<60 where !view.readScreen().contains("\nready") { await Bench.settle(0.05) }
+    await Bench.settle()
+    func click(_ target: TerminalView) {
+      let spot = target.convert(NSPoint(x: 100, y: 100), to: nil)
+      for type in [NSEvent.EventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
+        let event = NSEvent.mouseEvent(with: type, location: spot, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                       windowNumber: c.window!.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+        if type == .mouseMoved { target.mouseMoved(with: event) } else { NSApp.sendEvent(event) }
+      }
+    }
+    func heard(_ mark: String) -> Int { view.readScreen().components(separatedBy: "[<0;").dropFirst().filter { $0.prefix { !"Mm".contains($0) }.count < 9 && $0.first { "Mm".contains($0) } == Character(mark) }.count }
+    click(view)
+    for _ in 0..<40 where heard("m") == 0 { await Bench.settle(0.05) }
+    #expect(heard("M") == 1)
+    #expect(heard("m") == 1)
+    click(next)
+    #expect(focusedView === next)
+    await Bench.settle()
+    #expect(heard("M") == 1)
+    #expect(heard("m") == 1)
   }
 }

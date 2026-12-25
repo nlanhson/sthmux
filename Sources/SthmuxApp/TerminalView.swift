@@ -26,7 +26,7 @@ final class TerminalView: NSView {
   private var typed: [String]?
   private var lead: UInt16?
   private var focused = false
-  private var skipMouseUp = false
+  private var isPressed = false
   static var isFront: (NSWindow) -> Bool = { NSApp.isActive && $0.isKeyWindow }
   private var cursor = NSCursor.iBeam
   private var lastEquivalent: TimeInterval?
@@ -250,7 +250,6 @@ final class TerminalView: NSView {
   private func setFocused(_ value: Bool) {
     guard let surface, focused != value else { return }
     focused = value
-    if !value { skipMouseUp = false }
     ghostty_surface_set_focus(surface, value)
   }
 
@@ -264,11 +263,9 @@ final class TerminalView: NSView {
     guard let content = window.contentView,
           content.hitTest(content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow) === self
     else { return event }
-    skipMouseUp = false
     guard window.firstResponder !== self else { return event }
     let ready = Self.isFront(window)
     window.makeFirstResponder(self)
-    skipMouseUp = ready
     return ready ? nil : event
   }
 
@@ -300,12 +297,13 @@ final class TerminalView: NSView {
   }
 
   override func mouseDown(with event: NSEvent) {
-    pressed = event.locationInWindow
+    (pressed, isPressed) = (event.locationInWindow, true)
     _ = button(event, GHOSTTY_MOUSE_PRESS, GHOSTTY_MOUSE_LEFT)
   }
 
   override func mouseUp(with event: NSEvent) {
-    if skipMouseUp { return skipMouseUp = false }
+    guard isPressed else { return }
+    isPressed = false
     hasOpened = false
     _ = button(event, GHOSTTY_MOUSE_RELEASE, GHOSTTY_MOUSE_LEFT)
     let moved = hypot(event.locationInWindow.x - pressed.x, event.locationInWindow.y - pressed.y) > 3
