@@ -153,7 +153,6 @@ final class WindowController: NSWindowController, NSWindowDelegate {
   /* Drawing */
 
   private var frames: [PaneID: CGRect] { zoomed ? [workspace.activeSide.focus: stage.bounds] : workspace.frames(in: stage.bounds) }
-  var shown: Set<ItemID> { Set(frames.keys.compactMap { workspace.panes[$0]?.selected }) }
 
   func render(entering edge: Edge? = nil, moved: PaneID? = nil, before: Workspace? = nil) {
     guard stage.bounds.width > 0, !isSyncing else { return }
@@ -175,7 +174,7 @@ final class WindowController: NSWindowController, NSWindowDelegate {
     }
     for id in frames.keys { fill(stage.view(for: id), alone: frames.count == 1) }
     stage.arrange(frames, dividers: zoomed ? [] : workspace.dividers(in: stage.bounds), starts: starts)
-    let shown = shown
+    let shown = Set(frames.keys.compactMap { workspace.panes[$0]?.selected })
     for (item, view) in views {
       if !shown.contains(item) { view.removeFromSuperview() }
       (view as? TerminalView)?.show(shown.contains(item) && window?.occlusionState.contains(.visible) == true)

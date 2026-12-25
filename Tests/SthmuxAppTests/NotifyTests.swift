@@ -78,10 +78,13 @@ final class NotifyTests {
     #expect(fake.sent.first?.body == "Claude has a question")
   }
 
-  @Test func thePaneNextToYouOnlyGetsTheOutline() {
+  @Test func thePaneNextToYouCallsYouUntilYouGoThere() {
     finish(beside)
     #expect(s.controller.dots(beside) == .done)
-    #expect(fake.sent.isEmpty)
+    #expect(fake.sent.map(\.item) == [beside])
+    #expect(fake.shown[beside] != nil)
+    s.controller.change { $0.select(beside) }
+    #expect(fake.shown.isEmpty)
   }
 
   @Test func thePaneYouAreInStaysQuiet() {
@@ -98,13 +101,13 @@ final class NotifyTests {
     #expect(fake.sent.map(\.item) == [focused, beside, hidden])
   }
 
-  @Test func aPaneHiddenByTheBigOneCallsYouUntilItShowsAgain() {
+  @Test func aPaneHiddenByTheBigOneCallsYouUntilYouGoThere() {
     s.controller.run(.zoom)
     finish(beside)
-    #expect(fake.shown[beside] != nil)
     s.controller.run(.zoom)
+    #expect(fake.shown[beside] != nil)
+    s.controller.change { $0.select(beside) }
     #expect(fake.shown.isEmpty)
-    #expect(s.controller.dots(beside) == .done)
   }
 
   @Test func theNamesAreTheOnesInTheWindow() {
@@ -145,13 +148,13 @@ final class NotifyTests {
     #expect(fake.shown.isEmpty)
   }
 
-  @Test func comingBackTakesBackWhatYouCanSee() {
+  @Test func comingBackTakesBackOnlyTheOneYouAreIn() {
     isFront = false
     [hidden, beside, focused].forEach(finish)
     #expect(fake.shown.count == 3)
     isFront = true
     s.cameToFront()
-    #expect(Array(fake.shown.keys) == [hidden])
+    #expect(Set(fake.shown.keys) == [hidden, beside])
     #expect(s.controller.dots(beside) == .done)
   }
 

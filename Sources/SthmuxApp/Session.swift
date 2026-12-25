@@ -89,7 +89,7 @@ final class Session {
 
   func receive(_ item: ItemID, _ event: ClaudeEvent) {
     guard controller.workspace.items[item] != nil, !isLeaving else { return }
-    let seen = isFront() && controller.workspace.focusedItem.id == item
+    let seen = isHere(item)
     var chat = chats[item] ?? ClaudeState()
     chat.apply(event, seen: seen)
     switch event {
@@ -132,11 +132,11 @@ final class Session {
     look()
   }
 
-  private func isInSight(_ item: ItemID) -> Bool { isFront() && controller.shown.contains(item) }
+  private func isHere(_ item: ItemID) -> Bool { isFront() && controller.workspace.focusedItem.id == item }
 
   private func call(_ item: ItemID, _ need: Need) {
     if !line.contains(item) { line.append(item) }
-    guard !isInSight(item), let side = controller.workspace.location(of: item)?.side else { return }
+    guard !isHere(item), let side = controller.workspace.location(of: item)?.side else { return }
     let name = controller.workspace.name(of: side), title = controller.title(of: item)
     banners.insert(item)
     notifier?.send(Banner(item: item, title: name, subtitle: title == name ? "" : title,
@@ -145,7 +145,7 @@ final class Session {
 
   private func settle() {
     line.removeAll { chats[$0]?.need == nil }
-    takeBack(banners.filter { chats[$0]?.need == nil || isInSight($0) })
+    takeBack(banners.filter { chats[$0]?.need == nil || isHere($0) })
   }
 
   private func takeBack(_ old: Set<ItemID>) {
