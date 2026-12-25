@@ -264,7 +264,7 @@ struct SessionTests {
     #expect(two.lock(within: 3) != nil)
   }
 
-  @Test func quittingAsksAboutRunningWorkOnly() async {
+  @Test func quittingAsksWheneverSomethingIsRunning() async {
     let view = s.controller.views[second] as! TerminalView
     for item in [first, second] {
       let view = s.controller.views[item] as! TerminalView
@@ -279,7 +279,13 @@ struct SessionTests {
     s.receive(second, hook("PermissionRequest", tool: "Write"))
     #expect(s.quitQuestion?.contains("Claude is working in 1 tab.") == true)
     s.receive(second, hook("Stop"))
-    #expect(s.quitQuestion == nil)
+    #expect(s.quitQuestion?.contains("Claude is open in 1 tab.") == true)
+    #expect(s.quitQuestion?.contains("working") == false)
+    turn(first)
+    #expect(s.quitQuestion?.contains("Claude is working in 1 tab. Claude is open in 1 tab.") == true)
+    s.receive(first, .exited)
+    s.receive(second, .exited)
+    #expect(s.quitQuestion?.contains("Claude is") != true)
   }
 
   @Test func quittingAtOnceKeepsTheOldText() throws {

@@ -19,6 +19,21 @@ import Testing
   #expect(c.problems.isEmpty)
 }
 
+@MainActor @Test func itsOwnFileWinsOverGhosttys() throws {
+  let folder = FileManager.default.temporaryDirectory.appending(path: "sthmux-\(UUID().uuidString)")
+  try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+  defer { try? FileManager.default.removeItem(at: folder) }
+  let ghostty = folder.appending(path: "ghostty").path, own = folder.appending(path: "own").path
+  try "theme = Gruvbox Dark\nbackground-opacity = 0.85\n".write(toFile: ghostty, atomically: true, encoding: .utf8)
+  #expect(Config(file: ghostty, own: own).problems.isEmpty)
+  try "theme = Ghostty Default Style Dark\n".write(toFile: own, atomically: true, encoding: .utf8)
+  let c = Config(file: ghostty, own: own), color = try #require(c.color("background"))
+  #expect(abs(color.redComponent - 0x28 / 255.0) < 0.001 && abs(color.blueComponent - 0x34 / 255.0) < 0.001)
+  #expect(abs((c.number("background-opacity") ?? 0) - 0.85) < 0.001)
+  #expect(c.problems.isEmpty)
+  #expect(Config.ownFile == nil)
+}
+
 @MainActor @Test func reportsAMistakeInTheFile() throws {
   #expect(try !config("no-such-key = 1\n").problems.isEmpty)
 }

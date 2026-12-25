@@ -4,7 +4,14 @@ import GhosttyKit
 final class Config {
   let raw: ghostty_config_t
 
-  init(file: String? = nil, extra: String? = Bundle.main.path(forResource: "sthmux", ofType: "conf")) {
+  static var ownFile: String? {
+    let environment = ProcessInfo.processInfo.environment
+    guard environment["STHMUX_CONFIG"] == nil else { return nil }
+    let home = environment["XDG_CONFIG_HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? NSHomeDirectory() + "/.config"
+    return home + "/sthmux/config"
+  }
+
+  init(file: String? = nil, extra: String? = Bundle.main.path(forResource: "sthmux", ofType: "conf"), own: String? = Config.ownFile) {
     Engine.boot
     raw = ghostty_config_new()
     if let file = file ?? ProcessInfo.processInfo.environment["STHMUX_CONFIG"] {
@@ -14,6 +21,7 @@ final class Config {
     }
     ghostty_config_load_recursive_files(raw)
     if let extra { ghostty_config_load_file(raw, extra) }
+    if let own, FileManager.default.isReadableFile(atPath: own) { ghostty_config_load_file(raw, own) }
     ghostty_config_finalize(raw)
   }
 

@@ -191,13 +191,14 @@ final class Session {
   }
 
   var quitQuestion: String? {
-    let claudes = Set(chats.filter { $0.value.isBusy }.keys)
+    let working = chats.values.filter(\.isBusy).count, open = chats.values.filter { $0.launch != nil && !$0.isBusy }.count
     let programs = controller.views.filter { item, view in
       chats[item]?.launch == nil && (view as? TerminalView)?.hasRunningProcess == true
     }.count
     let tabs = { (count: Int) in count == 1 ? "1 tab" : "\(count) tabs" }
     let lines = [
-      claudes.isEmpty ? nil : "Claude is working in \(tabs(claudes.count)).",
+      working == 0 ? nil : "Claude is working in \(tabs(working)).",
+      open == 0 ? nil : "Claude is open in \(tabs(open)).",
       programs == 0 ? nil : programs == 1 ? "A program is running in 1 tab." : "Programs are running in \(tabs(programs)).",
     ].compactMap { $0 }
     return lines.isEmpty ? nil : (lines + ["Quitting stops this. Your tabs and chats come back when you open sthmux again."]).joined(separator: " ")
