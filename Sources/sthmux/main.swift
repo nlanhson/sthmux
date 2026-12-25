@@ -1,0 +1,3 @@
+import SthmuxApp
+
+Launcher.run()

@@ -1,0 +1,21 @@
+#!/bin/sh
+here=$(cd "$(dirname "$0")" && pwd)
+PATH=$(printf %s "$PATH" | tr ':' '\n' | grep -vxF -e "$here" -e "${STHMUX_BIN:-$here}" | paste -sd: -)
+real=$(command -v claude) || { echo "claude not found" >&2; exit 127; }
+case "$1" in
+  accept-program|agents|attach|auth|auto-mode|daemon|doctor|gateway|import|install|logs|mcp|plugin|plugins|purge|rc|remote-control|respawn|rm|self-hosted-agent-proxy|self-hosted-runner|setup-token|stop|kill|ultrareview|update|upgrade)
+    exec "$real" "$@" ;;
+esac
+{ [ -S "$STHMUX_SOCKET" ] && [ -t 1 ]; } || exec "$real" "$@"
+for word in "$@"; do
+  case "$word" in
+    --settings|--settings=*|-p|--print|-v|--version|-h|--help) exec "$real" "$@" ;;
+    --) break ;;
+  esac
+done
+"$STHMUX_BIN/sthmux-hook" started "$@"
+trap : INT QUIT TERM
+"$real" --settings "$STHMUX_BIN/hooks.json" "$@"
+code=$?
+"$STHMUX_BIN/sthmux-hook" exited
+exit $code
